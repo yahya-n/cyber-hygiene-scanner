@@ -48,6 +48,34 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(next(f["status"] for f in weak if f["check"] == "Strict-Transport-Security"), "review")
         self.assertLess(score(weak), 100)
 
+    def clickjacking_status(self, *headers):
+        findings = inspect_headers("https://demo.example", list(headers))
+        return next(f["status"] for f in findings if f["check"] == "Clickjacking protection")
+
+    def test_unrestricted_frame_ancestors_need_review(self):
+        for sources in ["*", "https:", "http:", "HTTPS:", "https://*", "*:443", "*:*", "'self' *"]:
+            with self.subTest(sources=sources):
+                policy = ("Content-Security-Policy", f"default-src 'self'; frame-ancestors {sources}")
+                self.assertEqual(self.clickjacking_status(policy), "review")
+
+    def test_restricted_frame_ancestors_pass(self):
+        # An empty source list matches nothing, so it is equivalent to 'none'.
+        for sources in ["", "'none'", "'self'", "https://partner.example", "https://*.partner.example"]:
+            with self.subTest(sources=sources):
+                policy = ("Content-Security-Policy", f"default-src 'self'; frame-ancestors {sources}")
+                self.assertEqual(self.clickjacking_status(policy), "pass")
+
+    def test_frame_ancestors_overrides_x_frame_options(self):
+        deny = ("X-Frame-Options", "DENY")
+        self.assertEqual(self.clickjacking_status(deny, ("Content-Security-Policy", "frame-ancestors *")), "review")
+        self.assertEqual(self.clickjacking_status(deny, ("Content-Security-Policy", "default-src 'self'")), "pass")
+
+    def test_every_policy_and_first_directive_apply(self):
+        name = "Content-Security-Policy"
+        self.assertEqual(self.clickjacking_status((name, "frame-ancestors *"), (name, "frame-ancestors 'none'")), "pass")
+        self.assertEqual(self.clickjacking_status((name, "frame-ancestors *, frame-ancestors 'none'")), "pass")
+        self.assertEqual(self.clickjacking_status((name, "frame-ancestors *; frame-ancestors 'none'")), "review")
+
     @patch("app.scanner.ssl.create_default_context")
     @patch("app.scanner.http.client.HTTPSConnection")
     @patch("app.scanner.socket.create_connection")

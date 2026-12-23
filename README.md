@@ -123,7 +123,7 @@ For real reports, omit `allow-demo` and pass a private, freshly generated file. 
 | HTTPS | 25 | Transport uses HTTPS with TLS validation |
 | HSTS (HTTPS responses only) | 15 | Positive max-age present |
 | CSP | 20 | Policy header exists; effectiveness not assessed |
-| Clickjacking | 15 | Supported header or frame-ancestors directive present |
+| Clickjacking | 15 | Framing restricted by frame-ancestors, or by X-Frame-Options when that directive is absent |
 | MIME sniffing | 10 | nosniff present |
 | Referrer policy | 5 | Header present |
 | Permissions policy | 5 | Header present |

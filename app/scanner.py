@@ -12,6 +12,9 @@ TIMEOUT = 8
 USER_AGENT = "CyberHygieneScanner/0.2"
 DOMAIN = re.compile(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
+# frame-ancestors sources that match every site: a bare web scheme or host wildcard.
+ANY_ANCESTOR = re.compile(r"https?:|(?:https?://)?\*(?::(?:\*|[0-9]+))?/?", re.I)
+
 
 class ScanError(ValueError):
     """A safe, user-facing scan failure."""
@@ -59,6 +62,27 @@ def public_address(host: str, port: int) -> str:
     return str(addresses[0])
 
 
+def frame_ancestors(policies: list[str]) -> list[list[str]]:
+    """Return the effective frame-ancestors sources of each policy that sets them."""
+    found = []
+    for policy in ",".join(policies).split(","):
+        for directive in policy.split(";"):
+            name, *sources = directive.split() or [""]
+            if name.lower() == "frame-ancestors":
+                found.append(sources)
+                break  # Browsers ignore repeated directives within one policy.
+    return found
+
+
+def clickjacking_protected(policies: list[str], frame_options: list[str]) -> bool:
+    ancestors = frame_ancestors(policies)
+    if ancestors:
+        # Browsers ignore X-Frame-Options when frame-ancestors is present. All
+        # policies are enforced, so one restrictive source list is sufficient.
+        return any(not any(ANY_ANCESTOR.fullmatch(s) for s in sources) for sources in ancestors)
+    return any(re.search(r"^\s*(?:deny|sameorigin)\s*$", v, re.I) for v in frame_options)
+
+
 def inspect_headers(origin: str, headers: list[tuple[str, str]]) -> list[dict]:
     values: dict[str, list[str]] = {}
     for key, value in headers:
@@ -83,8 +107,7 @@ def inspect_headers(origin: str, headers: list[tuple[str, str]]) -> list[dict]:
     record("Content-Security-Policy", has("content-security-policy"),
            "Define and test a restrictive Content Security Policy.", 20)
     record("Clickjacking protection",
-           contains("x-frame-options", r"^\s*(?:deny|sameorigin)\s*$") or
-           contains("content-security-policy", r"(?:^|;)\s*frame-ancestors\s+[^;]+"),
+           clickjacking_protected(values.get("content-security-policy", []), values.get("x-frame-options", [])),
            "Define frame-ancestors or an appropriate X-Frame-Options policy.", 15)
     record("X-Content-Type-Options", contains("x-content-type-options", r"^\s*nosniff\s*$"),
            "Use X-Content-Type-Options: nosniff.", 10)
