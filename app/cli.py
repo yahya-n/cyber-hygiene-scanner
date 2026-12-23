@@ -20,15 +20,24 @@ def demo():
             "limitations": "Synthetic example only. No network request or TLS verification occurred."}
 
 
+def summary(result):
+    reviews = [f["check"] for f in result["findings"] if f["status"] == "review"]
+    return "\n".join(["Offline demo (synthetic data)", f"Score: {result['score']}/100",
+                      f"Checks to review ({len(reviews)}):", *(f"- {name}" for name in reviews)])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("origin", nargs="?", help="Explicit HTTP(S) origin")
     parser.add_argument("--authorized", action="store_true", help="Confirm authorization")
     parser.add_argument("--pdf", type=Path, help="Optional local PDF path; existing files are not overwritten")
     parser.add_argument("--demo", action="store_true", help="Generate a synthetic report offline")
+    parser.add_argument("--summary", action="store_true", help="With --demo, print a short text summary instead of JSON")
     args = parser.parse_args(argv)
     if args.demo and (args.origin or args.authorized):
         parser.error("--demo cannot be combined with a target or --authorized")
+    if args.summary and not args.demo:
+        parser.error("--summary requires --demo")
     if not args.demo and not (args.origin and args.authorized):
         parser.error("an origin and --authorized are required")
     try:
@@ -41,7 +50,7 @@ def main(argv=None):
             from .report import pdf_report
             with args.pdf.open("xb") as output:
                 output.write(pdf_report(result))
-        print(json.dumps(result, indent=2))
+        print(summary(result) if args.summary else json.dumps(result, indent=2))
     except (ScanError, OSError) as exc:
         print(f"Assessment failed: {exc}", file=sys.stderr)
         return 1

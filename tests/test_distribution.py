@@ -25,6 +25,31 @@ class DistributionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(report, 0)
 
+    @patch("app.cli.scan", side_effect=AssertionError)
+    @patch("socket.getaddrinfo", side_effect=AssertionError)
+    @patch("socket.create_connection", side_effect=AssertionError)
+    def test_offline_summary(self, connect, dns, scan):
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(main(["--demo", "--summary"]), 0)
+        self.assertEqual(output.getvalue().splitlines(), [
+            "Offline demo (synthetic data)",
+            "Score: 68/100",
+            "Checks to review (3):",
+            "- Content-Security-Policy",
+            "- Referrer-Policy",
+            "- Permissions-Policy",
+        ])
+
+    def test_summary_requires_demo(self):
+        with redirect_stderr(io.StringIO()) as errors, self.assertRaises(SystemExit):
+            main(["https://demo.example", "--authorized", "--summary"])
+        self.assertIn("--summary requires --demo", errors.getvalue())
+
+    def test_demo_default_output_is_unchanged(self):
+        with redirect_stdout(io.StringIO()) as output:
+            main(["--demo"])
+        self.assertEqual(output.getvalue(), Path("examples/demo.json").read_text())
+
     def test_invalid_input(self):
         with redirect_stderr(io.StringIO()):
             for args in [[], ["--demo", "--authorized"], ["--demo", "https://demo.example"],
