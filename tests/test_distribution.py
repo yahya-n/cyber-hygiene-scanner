@@ -51,3 +51,13 @@ class DistributionTests(unittest.TestCase):
             self.assertTrue(original.startswith(b"%PDF"))
             self.assertEqual(main(args), 1)
             self.assertEqual(path.read_bytes(), original)
+
+    def test_pdf_render_failure_does_not_create_output(self):
+        with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            path = Path(folder) / "example.pdf"
+            args = ["--demo", "--pdf", str(path)]
+            with patch("app.report.pdf_report", side_effect=OSError("render failed")):
+                self.assertEqual(main(args), 1)
+            self.assertFalse(path.exists())
+            self.assertEqual(main(args), 0)
+            self.assertTrue(path.read_bytes().startswith(b"%PDF"))

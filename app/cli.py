@@ -39,8 +39,9 @@ def main(argv=None):
             result = scan(args.origin, scope)
         if args.pdf:
             from .report import pdf_report
+            pdf_bytes = pdf_report(result)
             with args.pdf.open("xb") as output:
-                output.write(pdf_report(result))
+                output.write(pdf_bytes)
         print(json.dumps(result, indent=2))
     except (ScanError, OSError) as exc:
         print(f"Assessment failed: {exc}", file=sys.stderr)
