@@ -128,7 +128,7 @@ For real reports, omit `allow-demo` and pass a private, freshly generated file. 
 | Referrer policy | 5 | Header present |
 | Permissions policy | 5 | Header present |
 
-The score is the passing weight divided by the applicable total, multiplied by 100. Headers can differ by URL, HTTP method and status. A proxy or CDN may alter the result. Redirect responses are evaluated as received, and a failed DNS/TLS/network check does not produce a score.
+The score is the passing weight divided by the applicable total, multiplied by 100. Headers can differ by URL, HTTP method and status. A proxy or CDN may alter the result. The clickjacking check is a bounded header heuristic: it flags source lists that allow every site, but does not fully validate CSP or judge whether listed sites are trustworthy. Redirect responses are evaluated as received, and a failed DNS/TLS/network check does not produce a score.
 
 ### Safety and privacy
 

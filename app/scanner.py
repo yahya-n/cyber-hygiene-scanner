@@ -67,7 +67,8 @@ def frame_ancestors(policies: list[str]) -> list[list[str]]:
     found = []
     for policy in ",".join(policies).split(","):
         for directive in policy.split(";"):
-            name, *sources = directive.split() or [""]
+            # CSP separates tokens with ASCII whitespace only; str.split() also accepts Unicode.
+            name, *sources = re.split(r"[\t\n\f\r ]+", directive.strip("\t\n\f\r "))
             if name.lower() == "frame-ancestors":
                 found.append(sources)
                 break  # Browsers ignore repeated directives within one policy.

@@ -70,6 +70,15 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(self.clickjacking_status(deny, ("Content-Security-Policy", "frame-ancestors *")), "review")
         self.assertEqual(self.clickjacking_status(deny, ("Content-Security-Policy", "default-src 'self'")), "pass")
 
+    def test_only_ascii_whitespace_separates_directive_tokens(self):
+        # Browsers read a non-breaking space as part of an unknown directive name.
+        name = "Content-Security-Policy"
+        self.assertEqual(self.clickjacking_status((name, "frame-ancestors\u00a0'none'")), "review")
+        self.assertEqual(self.clickjacking_status((name, "\u00a0frame-ancestors 'none'")), "review")
+        self.assertEqual(self.clickjacking_status(
+            (name, "frame-ancestors\u00a0*"), ("X-Frame-Options", "DENY")), "pass")
+        self.assertEqual(self.clickjacking_status((name, "\tframe-ancestors\t'none' ")), "pass")
+
     def test_every_policy_and_first_directive_apply(self):
         name = "Content-Security-Policy"
         self.assertEqual(self.clickjacking_status((name, "frame-ancestors *"), (name, "frame-ancestors 'none'")), "pass")
