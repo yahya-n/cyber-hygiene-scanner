@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 WORKDIR /opt/scanner
 COPY pyproject.toml requirements.txt README.md LICENSE ./
 COPY app/ app/
